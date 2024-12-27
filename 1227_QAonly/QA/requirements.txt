@@ -1,0 +1,12 @@
+flask==3.0.0
+flask_cors==3.0.10  # flask_corsを追加
+flask-sse==1.0.0
+openai==1.8.0
+anyio<4.0.0,>=3.7.1
+numpy>=1.22,<1.24
+pydantic>=2.3.0
+setuptools>=65.5.1
+werkzeug
+google-cloud-storage  # Google Cloud Storageを追加
+firebase-admin
+pytz==2024.1
