@@ -1,0 +1,25 @@
+flask>=2.2.5
+flask_cors==3.0.10  # flask_corsを追加
+flask-sse==1.0.0
+redis==5.0.7
+werkzeug
+google-cloud-storage  # Google Cloud Storageを追加
+firebase-admin
+requests
+google-generativeai==0.5.2
+python-dotenv==1.0.1
+google-cloud-aiplatform
+gevent
+gevent-websocket
+openai  # openaiを追加 
+sse-starlette  # sse_starletteを追加
+pydantic  # Pydanticを追加
+uvicorn  # Uvicornを追加
+aiohttp  # aiohttpを追加
+google-cloud-tasks
+google-cloud-firestore
+numpy
+textblob
+APScheduler
+google-cloud-scheduler  # Cloud Schedulerのために必要
+supabase
