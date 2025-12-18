@@ -1,0 +1,40 @@
+---
+apiVersion: api.cerbos.dev/v1
+description: Document resource permissions
+resourcePolicy:
+  version: "default"
+  resource: "document"
+  rules:
+    # オーナーと管理者は全ての操作が可能
+    - actions: ["view", "edit", "delete", "share"]
+      effect: EFFECT_ALLOW
+      roles:
+        - owner
+        - admin
+
+    # メンバーは同じ部署の資料を閲覧・編集可能
+    - actions: ["view", "edit"]
+      effect: EFFECT_ALLOW
+      roles:
+        - member
+      condition:
+        match:
+          expr: request.resource.attr.department == request.principal.attr.department
+
+    # メンバーは自分がアップロードした資料を削除可能
+    - actions: ["delete"]
+      effect: EFFECT_ALLOW
+      roles:
+        - member
+      condition:
+        match:
+          expr: request.resource.attr.uploadedBy == request.principal.id
+
+    # ゲストは共有された資料のみ閲覧可能
+    - actions: ["view"]
+      effect: EFFECT_ALLOW
+      roles:
+        - guest
+      condition:
+        match:
+          expr: request.resource.attr.sharedWith.contains(request.principal.id)

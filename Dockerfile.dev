@@ -1,0 +1,23 @@
+FROM node:20-alpine
+
+RUN apk add --no-cache libc6-compat
+
+WORKDIR /app
+
+# パッケージマネージャーのファイルをコピー
+COPY package.json package-lock.json* pnpm-lock.yaml* ./
+
+# 依存関係をインストール
+RUN npm ci
+
+# アプリケーションのコードをコピー
+COPY . .
+
+EXPOSE 3000
+
+ENV PORT 3000
+ENV HOSTNAME "0.0.0.0"
+
+CMD ["npm", "run", "dev"]
+
+

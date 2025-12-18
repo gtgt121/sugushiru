@@ -1,0 +1,40 @@
+---
+apiVersion: api.cerbos.dev/v1
+description: Conversation resource permissions
+resourcePolicy:
+  version: "default"
+  resource: "conversation"
+  rules:
+    # オーナーと管理者は全ての会話を閲覧・管理可能
+    - actions: ["view", "edit", "delete"]
+      effect: EFFECT_ALLOW
+      roles:
+        - owner
+        - admin
+
+    # メンバーは自分の会話を管理可能
+    - actions: ["view", "edit", "delete"]
+      effect: EFFECT_ALLOW
+      roles:
+        - member
+      condition:
+        match:
+          expr: request.resource.attr.userId == request.principal.id
+
+    # メンバーは同じ部署の会話を閲覧可能
+    - actions: ["view"]
+      effect: EFFECT_ALLOW
+      roles:
+        - member
+      condition:
+        match:
+          expr: request.resource.attr.department == request.principal.attr.department
+
+    # ゲストは共有された会話のみ閲覧可能
+    - actions: ["view"]
+      effect: EFFECT_ALLOW
+      roles:
+        - guest
+      condition:
+        match:
+          expr: request.resource.attr.sharedWith.contains(request.principal.id)

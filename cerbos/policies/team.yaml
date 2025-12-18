@@ -1,0 +1,30 @@
+---
+apiVersion: api.cerbos.dev/v1
+description: Team resource permissions
+resourcePolicy:
+  version: "default"
+  resource: "team"
+  rules:
+    # オーナーは全ての操作が可能
+    - actions: ["view", "edit", "delete", "invite", "manage_members"]
+      effect: EFFECT_ALLOW
+      roles:
+        - owner
+
+    # 管理者はメンバー管理と招待が可能
+    - actions: ["view", "invite", "manage_members"]
+      effect: EFFECT_ALLOW
+      roles:
+        - admin
+
+    # メンバーは閲覧のみ可能
+    - actions: ["view"]
+      effect: EFFECT_ALLOW
+      roles:
+        - member
+
+    # ゲストは閲覧のみ可能
+    - actions: ["view"]
+      effect: EFFECT_ALLOW
+      roles:
+        - guest
