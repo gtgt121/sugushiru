@@ -1,0 +1,15 @@
+node_modules
+.next
+out
+.env.local
+.env*.local
+*.log
+.DS_Store
+docker-compose*.yml
+Dockerfile*
+sugushiru-48277-firebase-adminsdk-fbsvc-d0be314cc6.json
+
+
+
+
+

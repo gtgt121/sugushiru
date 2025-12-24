@@ -5,6 +5,8 @@ import type { TeamMember, UserRole } from "@/lib/types"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Spinner } from "@/components/ui/spinner"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,6 +19,7 @@ import { cn } from "@/lib/utils"
 
 interface TeamMembersProps {
   members: TeamMember[]
+  loading?: boolean
   onInviteMember: () => void
   onUpdateMemberRole: (userId: string, role: UserRole) => void
   onRemoveMember: (userId: string) => void
@@ -43,7 +46,7 @@ const roleColors: Record<UserRole, string> = {
   guest: "bg-gray-500/10 text-gray-500",
 }
 
-export function TeamMembers({ members, onInviteMember, onUpdateMemberRole, onRemoveMember }: TeamMembersProps) {
+export function TeamMembers({ members, loading = false, onInviteMember, onUpdateMemberRole, onRemoveMember }: TeamMembersProps) {
   const formatDate = (date: Date | string) => {
     const dateObj = typeof date === "string" ? new Date(date) : date
     if (isNaN(dateObj.getTime())) {
@@ -70,6 +73,34 @@ export function TeamMembers({ members, onInviteMember, onUpdateMemberRole, onRem
       </div>
 
       <div className="flex-1 overflow-auto">
+        {loading ? (
+          <div className="divide-y divide-border">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="flex items-center gap-4 px-6 py-4">
+                <Skeleton className="h-10 w-10 rounded-full" />
+                <div className="flex-1 space-y-2">
+                  <div className="flex items-center gap-2">
+                    <Skeleton className="h-5 w-32" />
+                    <Skeleton className="h-5 w-20" />
+                  </div>
+                  <Skeleton className="h-4 w-48" />
+                  <Skeleton className="h-3 w-64" />
+                </div>
+                <Skeleton className="h-8 w-8 rounded" />
+              </div>
+            ))}
+          </div>
+        ) : members.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-12 text-center">
+            <UserIcon className="mb-4 h-12 w-12 text-muted-foreground" />
+            <h3 className="mb-2 text-lg font-semibold text-foreground">メンバーがいません</h3>
+            <p className="mb-4 text-sm text-muted-foreground">メンバーを招待してチームを始めましょう</p>
+            <Button onClick={onInviteMember}>
+              <Mail className="mr-2 h-4 w-4" />
+              メンバーを招待
+            </Button>
+          </div>
+        ) : (
         <div className="divide-y divide-border">
           {members.map((member) => {
             const RoleIcon = roleIcons[member.role]
@@ -128,6 +159,7 @@ export function TeamMembers({ members, onInviteMember, onUpdateMemberRole, onRem
             )
           })}
         </div>
+        )}
       </div>
     </div>
   )

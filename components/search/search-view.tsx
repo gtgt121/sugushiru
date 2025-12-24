@@ -9,15 +9,18 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Calendar as CalendarComponent } from "@/components/ui/calendar"
+import { useAuth } from "@/hooks/use-auth"
 import type { Conversation, Document } from "@/lib/types"
 
 interface SearchResult {
   id: string
   type: "conversation" | "message"
   conversationId: string
+  messageId?: string // メッセージ検索の場合のメッセージID
   title: string
   content: string
   timestamp: Date
+  documentIds?: string[]
   documentNames?: string[]
   matchedText?: string
 }
@@ -29,6 +32,7 @@ interface SearchViewProps {
 }
 
 export function SearchView({ conversations, documents, onResultClick }: SearchViewProps) {
+  const { token } = useAuth()
   const [searchQuery, setSearchQuery] = useState("")
   const [results, setResults] = useState<SearchResult[]>([])
   const [isSearching, setIsSearching] = useState(false)
@@ -40,75 +44,77 @@ export function SearchView({ conversations, documents, onResultClick }: SearchVi
   })
 
   useEffect(() => {
-    if (searchQuery.trim()) {
+    if (searchQuery.trim() && token) {
       performSearch()
     } else {
       setResults([])
     }
-  }, [searchQuery, filters])
+  }, [searchQuery, filters, token])
 
   const performSearch = async () => {
+    if (!token) {
+      return
+    }
+
     setIsSearching(true)
 
-    // TODO: 実際のAPI呼び出しに置き換え
-    await new Promise((resolve) => setTimeout(resolve, 500))
+    try {
+      // 検索パラメータを構築
+      const params = new URLSearchParams({
+        q: searchQuery.trim(),
+        type: filters.type,
+        documentId: filters.documentId,
+      })
 
-    // モック検索結果
-    const mockResults: SearchResult[] = [
-      {
-        id: "result1",
-        type: "conversation",
-        conversationId: "conv1",
-        title: "2024年度事業計画について",
-        content: "2024年度の売上目標は前年比120%",
-        timestamp: new Date("2024-01-15"),
-        documentNames: ["2024年度事業計画.pdf"],
-        matchedText: "この資料のポイントを教えてください",
-      },
-      {
-        id: "result2",
-        type: "message",
-        conversationId: "conv1",
-        title: "2024年度事業計画について",
-        content: "新規事業への投資を強化し、DX推進による業務効率化を図ります",
-        timestamp: new Date("2024-01-15"),
-        documentNames: ["2024年度事業計画.pdf"],
-        matchedText: "新規事業への投資を強化",
-      },
-      {
-        id: "result3",
-        type: "conversation",
-        conversationId: "conv2",
-        title: "Q1売上データの分析",
-        content: "Q1の売上は目標を15%上回りました",
-        timestamp: new Date("2024-02-01"),
-        documentNames: ["売上データ_Q1.xlsx"],
-      },
-    ]
+      if (filters.dateFrom) {
+        params.append("dateFrom", filters.dateFrom.toISOString())
+      }
+      if (filters.dateTo) {
+        params.append("dateTo", filters.dateTo.toISOString())
+      }
 
-    // フィルタ適用
-    let filteredResults = mockResults
+      const response = await fetch(`/api/search?${params.toString()}`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      })
 
-    if (filters.type !== "all") {
-      filteredResults = filteredResults.filter((r) => r.type === filters.type)
+      if (!response.ok) {
+        throw new Error("Failed to search")
+      }
+
+      const data = await response.json()
+      const apiResults = (data.results || []).map((result: any) => ({
+        ...result,
+        timestamp: new Date(result.timestamp),
+      }))
+
+      // 資料フィルタ（documentIdが指定されている場合、documentIdsでフィルタ）
+      let filteredResults = apiResults
+      if (filters.documentId !== "all") {
+        filteredResults = apiResults.filter((r: SearchResult) =>
+          r.documentIds?.includes(filters.documentId)
+        )
+      }
+
+      // documentIdsから資料名を取得
+      filteredResults = filteredResults.map((r: SearchResult) => {
+        const docNames = r.documentIds
+          ?.map((docId) => documents.find((d) => d.id === docId)?.name)
+          .filter((name): name is string => !!name) || []
+        return {
+          ...r,
+          documentNames: docNames,
+        }
+      })
+
+      setResults(filteredResults)
+    } catch (error) {
+      console.error("Search error:", error)
+      setResults([])
+    } finally {
+      setIsSearching(false)
     }
-
-    if (filters.documentId !== "all") {
-      filteredResults = filteredResults.filter((r) =>
-        r.documentNames?.includes(documents.find((d) => d.id === filters.documentId)?.name || ""),
-      )
-    }
-
-    if (filters.dateFrom) {
-      filteredResults = filteredResults.filter((r) => r.timestamp >= filters.dateFrom!)
-    }
-
-    if (filters.dateTo) {
-      filteredResults = filteredResults.filter((r) => r.timestamp <= filters.dateTo!)
-    }
-
-    setResults(filteredResults)
-    setIsSearching(false)
   }
 
   const clearFilters = () => {

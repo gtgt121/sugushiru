@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react"
 import type { Conversation, Message, Document, ChatType } from "@/lib/types"
 import { ChatInterface } from "./chat-interface"
 import { ConversationList } from "./conversation-list"
+import { SelectTeamDialog } from "./select-team-dialog"
 import { Button } from "@/components/ui/button"
 import { Paperclip, Users, User } from "lucide-react"
 import {
@@ -17,24 +18,173 @@ import {
 import { Checkbox } from "@/components/ui/checkbox"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
+import { useAuth } from "@/hooks/use-auth"
 
 interface ChatViewProps {
   availableDocuments: Document[]
+  initialConversationId?: string
+  initialMessageId?: string
+  onConversationOpened?: () => void
 }
 
-export function ChatView({ availableDocuments }: ChatViewProps) {
-  const [conversations, setConversations] = useState<Conversation[]>([])
+// 会話一覧のキャッシュ（チャットタイプごとに保持）
+let globalConversationsCache: Map<ChatType, Conversation[]> = new Map()
+
+export function ChatView({ availableDocuments, initialConversationId, initialMessageId, onConversationOpened }: ChatViewProps) {
+  const { token, user } = useAuth()
+  const [chatType, setChatType] = useState<ChatType>("personal")
+  // キャッシュがあれば初期値として使用
+  const cachedConversations = globalConversationsCache.get(chatType) || []
+  const [conversations, setConversations] = useState<Conversation[]>(cachedConversations)
   const [activeConversationId, setActiveConversationId] = useState<string>()
   const [messages, setMessages] = useState<Message[]>([])
   const [selectedDocuments, setSelectedDocuments] = useState<Document[]>(availableDocuments)
   const [documentSelectOpen, setDocumentSelectOpen] = useState(false)
-  const [chatType, setChatType] = useState<ChatType>("personal")
+  const [selectTeamDialogOpen, setSelectTeamDialogOpen] = useState(false)
   const [isStreaming, setIsStreaming] = useState(false)
+  const [loadingMessages, setLoadingMessages] = useState(false)
+  // キャッシュがある場合はローディングをfalseに
+  const [loadingConversations, setLoadingConversations] = useState(cachedConversations.length === 0)
   const abortControllerRef = useRef<AbortController | null>(null)
+  const isFirstMessageRef = useRef<Record<string, boolean>>({})
+  const scrollToMessageIdRef = useRef<string | undefined>(initialMessageId)
 
   useEffect(() => {
     setSelectedDocuments(availableDocuments)
   }, [availableDocuments])
+
+  // 初期会話IDが設定されている場合、会話を開く
+  useEffect(() => {
+    if (initialConversationId && token && !activeConversationId) {
+      // 会話のチャットタイプを確認
+      const conversation = conversations.find((c) => c.id === initialConversationId)
+      if (conversation) {
+        // チャットタイプを設定
+        setChatType(conversation.chatType)
+        // 会話を選択
+        handleConversationSelect(initialConversationId)
+        // コールバックを呼び出し
+        if (onConversationOpened) {
+          onConversationOpened()
+        }
+      } else {
+        // 会話が見つからない場合、会話一覧を取得してから開く
+        const fetchAndOpen = async () => {
+          try {
+            // まず個人チャットとチーム共有チャットの両方を確認
+            for (const type of ["personal", "team"] as ChatType[]) {
+              const response = await fetch(`/api/conversations?chatType=${type}`, {
+                headers: {
+                  Authorization: `Bearer ${token}`,
+                },
+              })
+              if (response.ok) {
+                const data = await response.json()
+                const convs = (data.conversations || []).map((conv: any) => ({
+                  ...conv,
+                  createdAt: conv.createdAt instanceof Date ? conv.createdAt : new Date(conv.createdAt),
+                  updatedAt: conv.updatedAt instanceof Date ? conv.updatedAt : new Date(conv.updatedAt),
+                }))
+                const found = convs.find((c: Conversation) => c.id === initialConversationId)
+                if (found) {
+                  setChatType(found.chatType)
+                  setConversations(convs)
+                  globalConversationsCache.set(found.chatType, convs)
+                  handleConversationSelect(initialConversationId)
+                  // コールバックを呼び出し
+                  if (onConversationOpened) {
+                    onConversationOpened()
+                  }
+                  break
+                }
+              }
+            }
+          } catch (error) {
+            console.error("Error fetching conversation:", error)
+          }
+        }
+        fetchAndOpen()
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialConversationId, token, activeConversationId, conversations])
+
+  // 会話一覧をFirebaseから取得
+  useEffect(() => {
+    if (!token) return
+
+    // キャッシュにデータがある場合は即座に表示
+    const cached = globalConversationsCache.get(chatType)
+    if (cached && cached.length > 0) {
+      setConversations(cached)
+      setLoadingConversations(false)
+    } else {
+      // キャッシュがない場合はローディング状態を維持
+      setLoadingConversations(true)
+      setConversations([])
+    }
+
+    const fetchConversations = async () => {
+      try {
+        const response = await fetch(`/api/conversations?chatType=${chatType}`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        })
+
+        if (response.ok) {
+          const data = await response.json()
+          console.log(`Fetched conversations for ${chatType}:`, data.conversations?.length || 0, "conversations")
+          // 日付文字列をDateオブジェクトに変換
+          const newConversations = (data.conversations || []).map((conv: any) => ({
+            ...conv,
+            createdAt: conv.createdAt instanceof Date ? conv.createdAt : new Date(conv.createdAt),
+            updatedAt: conv.updatedAt instanceof Date ? conv.updatedAt : new Date(conv.updatedAt),
+          }))
+          
+          console.log(`Processed conversations for ${chatType}:`, newConversations.length, "conversations", newConversations.map(c => ({ id: c.id, title: c.title, chatType: c.chatType, teamId: c.teamId })))
+          
+          // 常に会話一覧を更新（chatTypeが変更された場合も含む）
+          setConversations(newConversations)
+          // グローバルキャッシュを更新
+          globalConversationsCache.set(chatType, newConversations)
+          
+          // activeConversationIdが設定されているが、新しい会話一覧に含まれていない場合、
+          // activeConversationIdをクリア
+          if (activeConversationId) {
+            const exists = newConversations.some((c) => c.id === activeConversationId && c.chatType === chatType)
+            if (!exists) {
+              console.warn("Active conversation not found in updated list, clearing active conversation", {
+                activeConversationId,
+                chatType,
+                conversationsCount: newConversations.length,
+              })
+              setActiveConversationId(undefined)
+              setMessages([])
+            }
+          }
+        } else {
+          console.error("Failed to fetch conversations:", response.statusText)
+          // エラー時はキャッシュがあればそのまま、なければ空配列
+          if (!cached || cached.length === 0) {
+            setConversations([])
+          }
+        }
+      } catch (error) {
+        console.error("Error fetching conversations:", error)
+        // エラー時はキャッシュがあればそのまま、なければ空配列
+        if (!cached || cached.length === 0) {
+          setConversations([])
+        }
+      } finally {
+        // API呼び出しが完了したらローディング状態を解除
+        setLoadingConversations(false)
+      }
+    }
+
+    // バックグラウンドでデータを取得
+    fetchConversations()
+  }, [token, chatType])
 
   // チャットタイプが変更された時に、アクティブな会話とメッセージをリセット
   useEffect(() => {
@@ -57,53 +207,197 @@ export function ChatView({ availableDocuments }: ChatViewProps) {
     }
   }, [])
 
+  // 会話一覧をチャットタイプでフィルタリング
+  // 注意: APIから取得する際に既にchatTypeでフィルタリングされているが、
+  // 念のためフィルタリングを実行
   const filteredConversations = conversations.filter((c) => c.chatType === chatType)
 
-  const handleNewConversation = () => {
-    const newConv: Conversation = {
-      id: `conv${Date.now()}`,
-      teamId: "team1",
-      userId: "user1",
-      title: chatType === "team" ? "新しいチーム会話" : "新しい個人会話",
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      documentIds: selectedDocuments.map((d) => d.id),
+  // activeConversationIdが設定されているが、会話一覧に含まれていない場合、
+  // 会話一覧を再取得する
+  useEffect(() => {
+    if (activeConversationId && token && !loadingConversations && conversations.length > 0) {
+      const exists = conversations.some((c) => c.id === activeConversationId && c.chatType === chatType)
+      if (!exists) {
+        console.warn("Active conversation not found in list, clearing active conversation", {
+          activeConversationId,
       chatType,
-      isShared: chatType === "team",
+          conversationsCount: conversations.length,
+          filteredCount: filteredConversations.length,
+        })
+        setActiveConversationId(undefined)
+        setMessages([])
+      }
     }
-    setConversations((prev) => [newConv, ...prev])
+  }, [activeConversationId, conversations, filteredConversations, token, loadingConversations, chatType])
+
+  const handleNewConversation = async (selectedTeamId?: string, teamName?: string) => {
+    if (!token) return
+
+    // チーム共有チャットの場合は、チーム選択が必要
+    if (chatType === "team" && !selectedTeamId) {
+      setSelectTeamDialogOpen(true)
+      return
+    }
+
+    // チーム共有チャットの場合は、チーム名をタイトルに設定
+    const title = chatType === "team" && teamName ? `${teamName} - チーム共有チャット` : chatType === "team" ? "新しいチーム会話" : "新しい個人会話"
+
+    try {
+      const response = await fetch("/api/conversations", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          title,
+          chatType,
+          documentIds: selectedDocuments.map((d) => d.id),
+          teamId: selectedTeamId || "",
+        }),
+      })
+
+      if (response.ok) {
+        const newConv = await response.json()
+        // 日付文字列をDateオブジェクトに変換
+        newConv.createdAt = new Date(newConv.createdAt)
+        newConv.updatedAt = new Date(newConv.updatedAt)
+        const updatedConversations = [newConv, ...conversations]
+        setConversations(updatedConversations)
+        
+        // グローバルキャッシュも更新
+        globalConversationsCache.set(chatType, updatedConversations)
+        
     setActiveConversationId(newConv.id)
     setMessages([])
+        isFirstMessageRef.current[newConv.id] = true
+      } else {
+        console.error("Failed to create conversation:", response.statusText)
+      }
+    } catch (error) {
+      console.error("Error creating conversation:", error)
+    }
   }
 
-  const handleConversationSelect = (id: string) => {
+  const handleTeamSelect = (teamId: string, teamName: string) => {
+    handleNewConversation(teamId, teamName)
+  }
+
+  // ConversationListから呼び出される用のラッパー関数
+  const handleNewConversationClick = () => {
+    handleNewConversation()
+  }
+
+  const handleConversationSelect = async (id: string) => {
+    if (!token) return
+
     setActiveConversationId(id)
-    const mockMessages: Message[] = [
-      {
-        id: "msg1",
+    setLoadingMessages(true)
+    setMessages([])
+
+    try {
+      const response = await fetch(`/api/conversations/${id}/messages`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        const loadedMessages = (data.messages || []).map((msg: any) => ({
+          ...msg,
+          timestamp: msg.timestamp instanceof Date ? msg.timestamp : new Date(msg.timestamp),
+        }))
+        setMessages(loadedMessages)
+        
+        // 初期メッセージIDが設定されている場合、スクロール用のrefを設定
+        if (initialMessageId && id === initialConversationId) {
+          scrollToMessageIdRef.current = initialMessageId
+        }
+      } else {
+        const errorData = await response.json().catch(() => ({ error: response.statusText }))
+        console.error("Failed to fetch messages:", {
+          status: response.status,
+          statusText: response.statusText,
         conversationId: id,
-        role: "user",
-        content: "この資料のポイントを教えてください",
-        timestamp: new Date(),
-      },
-      {
-        id: "msg2",
-        conversationId: id,
-        role: "assistant",
-        content:
-          "資料を確認しました。主なポイントは以下の通りです：\n\n1. 2024年度の売上目標は前年比120%\n2. 新規事業への投資を強化\n3. DX推進による業務効率化",
-        timestamp: new Date(),
-      },
-    ]
-    setMessages(mockMessages)
+          error: errorData,
+        })
+        // 404エラーの場合、会話が存在しない可能性があるため、会話一覧を更新
+        if (response.status === 404) {
+          // 会話一覧を再取得
+          const convResponse = await fetch(`/api/conversations?chatType=${chatType}`, {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          })
+          if (convResponse.ok) {
+            const convData = await convResponse.json()
+            const updatedConversations = (convData.conversations || []).map((conv: any) => ({
+              ...conv,
+              createdAt: conv.createdAt instanceof Date ? conv.createdAt : new Date(conv.createdAt),
+              updatedAt: conv.updatedAt instanceof Date ? conv.updatedAt : new Date(conv.updatedAt),
+            }))
+            setConversations(updatedConversations)
+            globalConversationsCache.set(chatType, updatedConversations)
+            // アクティブな会話をクリア
+            setActiveConversationId(undefined)
+            setMessages([])
+          }
+        } else {
+          setMessages([])
+        }
+      }
+    } catch (error) {
+      console.error("Error fetching messages:", error)
+      setMessages([])
+    } finally {
+      setLoadingMessages(false)
+    }
   }
 
-  const handleDeleteConversation = (id: string) => {
-    setConversations((prev) => prev.filter((c) => c.id !== id))
+  const handleDeleteConversation = async (id: string) => {
+    if (!token) return
+
+    try {
+      const response = await fetch(`/api/conversations/${id}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      })
+
+      if (response.ok) {
+        // Firebaseから削除成功
+        const updatedConversations = conversations.filter((c) => c.id !== id)
+        setConversations(updatedConversations)
+        
+        // グローバルキャッシュも更新
+        globalConversationsCache.set(chatType, updatedConversations)
+        
     if (activeConversationId === id) {
       setActiveConversationId(undefined)
       setMessages([])
     }
+        delete isFirstMessageRef.current[id]
+      } else {
+        const error = await response.json().catch(() => ({}))
+        console.error("Failed to delete conversation:", error)
+        alert("会話の削除に失敗しました: " + (error.error || "Unknown error"))
+      }
+    } catch (error) {
+      console.error("Error deleting conversation:", error)
+      alert("会話の削除中にエラーが発生しました")
+    }
+  }
+
+  // メッセージからタイトルを生成（最初の30文字）
+  const generateTitleFromMessage = (content: string): string => {
+    // 改行や空白を削除して、最初の30文字を取得
+    const cleaned = content.replace(/\s+/g, " ").trim()
+    if (cleaned.length <= 30) {
+      return cleaned
+    }
+    return cleaned.substring(0, 30) + "..."
   }
 
   const handleSendMessage = async (content: string) => {
@@ -131,6 +425,67 @@ export function ChatView({ availableDocuments }: ChatViewProps) {
 
     setMessages((prev) => [...prev, userMessage])
 
+    // ユーザーメッセージをFirebaseに保存
+    if (token && activeConversationId) {
+      try {
+        const isFirstMessage = isFirstMessageRef.current[activeConversationId]
+        const currentConversation = conversations.find((c) => c.id === activeConversationId)
+        
+        let title: string | undefined = undefined
+        if (isFirstMessage) {
+          if (chatType === "team" && currentConversation) {
+            // チーム共有チャットの場合、チーム名を保持してメッセージ内容を追加
+            const messageTitle = generateTitleFromMessage(content)
+            // 既にチーム名がタイトルに含まれている場合は、チーム名を抽出
+            if (currentConversation.title.includes(" - チーム共有チャット")) {
+              // チーム名部分を抽出（例: "チーム名 - チーム共有チャット"）
+              const teamNameMatch = currentConversation.title.match(/^(.+?)\s*-\s*チーム共有チャット$/)
+              if (teamNameMatch) {
+                // チーム名とメッセージ内容を組み合わせ（例: "チーム名 - メッセージ内容"）
+                title = `${teamNameMatch[1]} - ${messageTitle}`
+              } else {
+                // パターンが一致しない場合は、メッセージ内容のみ
+                title = messageTitle
+              }
+            } else {
+              // チーム名が含まれていない場合（既存の会話など）、メッセージ内容のみ
+              title = messageTitle
+            }
+          } else {
+            // 個人チャットの場合
+            title = generateTitleFromMessage(content)
+          }
+        }
+
+        await fetch(`/api/conversations/${activeConversationId}/messages`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            role: "user",
+            content,
+            title,
+          }),
+        })
+
+        // タイトルが更新された場合、会話一覧も更新
+        if (title) {
+          const updatedConversations = conversations.map((c) => 
+            c.id === activeConversationId ? { ...c, title } : c
+          )
+          setConversations(updatedConversations)
+          
+          // グローバルキャッシュも更新
+          globalConversationsCache.set(chatType, updatedConversations)
+          isFirstMessageRef.current[activeConversationId] = false
+        }
+      } catch (error) {
+        console.error("Failed to save user message:", error)
+      }
+    }
+
     // AIメッセージのプレースホルダーを作成
     const aiMessageId = `msg${Date.now() + 1}`
     const aiMessage: Message = {
@@ -143,6 +498,10 @@ export function ChatView({ availableDocuments }: ChatViewProps) {
     setMessages((prev) => [...prev, aiMessage])
     setIsStreaming(true)
 
+    // 現在の会話からDifyのconversation_idを取得
+    const currentConversation = conversations.find((c) => c.id === activeConversationId)
+    const difyConversationId = (currentConversation as any)?.difyConversationId || null
+
     try {
       const response = await fetch("/api/chat", {
         method: "POST",
@@ -152,8 +511,9 @@ export function ChatView({ availableDocuments }: ChatViewProps) {
         body: JSON.stringify({
           conversationId: activeConversationId,
           query: content,
-          userId: "user1",
+          userId: user?.id || "user1",
           documentIds: selectedDocuments.map((d) => d.id),
+          difyConversationId,
         }),
         signal: abortController.signal,
       })
@@ -169,6 +529,7 @@ export function ChatView({ availableDocuments }: ChatViewProps) {
       const decoder = new TextDecoder()
       let fullAnswer = ""
       let buffer = ""
+      let receivedDifyConversationId: string | null = null
 
       if (reader) {
         try {
@@ -199,6 +560,11 @@ export function ChatView({ availableDocuments }: ChatViewProps) {
                   }
                   const data = JSON.parse(jsonStr)
                   
+                  // Difyのconversation_idを取得
+                  if (data.conversation_id && !receivedDifyConversationId) {
+                    receivedDifyConversationId = data.conversation_id
+                  }
+                  
                   if (data.event === "message" || data.event === "agent_message") {
                     if (data.answer) {
                       fullAnswer += data.answer
@@ -227,14 +593,61 @@ export function ChatView({ availableDocuments }: ChatViewProps) {
         }
       }
 
+      // Difyのconversation_idをFirebaseに保存
+      if (token && activeConversationId && receivedDifyConversationId) {
+        try {
+          await fetch(`/api/conversations/${activeConversationId}/dify-conversation-id`, {
+            method: "PUT",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              difyConversationId: receivedDifyConversationId,
+            }),
+          })
+
+          // 会話一覧も更新
+          setConversations((prev) =>
+            prev.map((c) =>
+              c.id === activeConversationId
+                ? { ...c, difyConversationId: receivedDifyConversationId } as Conversation
+                : c
+            )
+          )
+        } catch (error) {
+          console.error("Failed to save dify conversation id:", error)
+        }
+      }
+
       // 最終的なメッセージを確定
+      const finalAnswer = fullAnswer || "ご質問ありがとうございます。選択された資料を基に回答します..."
       setMessages((prev) =>
         prev.map((msg) =>
           msg.id === aiMessageId
-            ? { ...msg, content: fullAnswer || "ご質問ありがとうございます。選択された資料を基に回答します..." }
+            ? { ...msg, content: finalAnswer }
             : msg
         )
       )
+
+      // AIメッセージをFirebaseに保存
+      if (token && activeConversationId) {
+        try {
+          await fetch(`/api/conversations/${activeConversationId}/messages`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              role: "assistant",
+              content: finalAnswer,
+            }),
+          })
+        } catch (error) {
+          console.error("Failed to save AI message:", error)
+        }
+      }
     } catch (error) {
       // AbortErrorの場合はエラーメッセージを表示しない
       if (error instanceof Error && error.name === "AbortError") {
@@ -305,8 +718,10 @@ export function ChatView({ availableDocuments }: ChatViewProps) {
           conversations={filteredConversations}
           activeConversationId={activeConversationId}
           onConversationSelect={handleConversationSelect}
-          onNewConversation={handleNewConversation}
+          onNewConversation={handleNewConversationClick}
           onDeleteConversation={handleDeleteConversation}
+          chatType={chatType}
+          loading={loadingConversations}
         />
       </div>
 
@@ -321,6 +736,29 @@ export function ChatView({ availableDocuments }: ChatViewProps) {
             onDocumentSelect={() => setDocumentSelectOpen(true)}
             chatType={chatType}
             isStreaming={isStreaming}
+            teamName={
+              chatType === "team"
+                ? (() => {
+                    const currentConv = conversations.find((c) => c.id === activeConversationId)
+                    if (currentConv?.title) {
+                      // タイトルからチーム名を抽出（例: "チーム名 - チーム共有チャット" または "チーム名 - メッセージ内容"）
+                      const match = currentConv.title.match(/^(.+?)\s*-\s*(?:チーム共有チャット|.+)$/)
+                      return match ? match[1] : undefined
+                    }
+                    return undefined
+                  })()
+                : undefined
+            }
+            teamId={
+              chatType === "team"
+                ? (() => {
+                    const currentConv = conversations.find((c) => c.id === activeConversationId)
+                    return currentConv?.teamId || undefined
+                  })()
+                : undefined
+            }
+            loadingMessages={loadingMessages}
+            scrollToMessageId={scrollToMessageIdRef.current}
           />
         ) : (
           <div className="flex h-full items-center justify-center">
@@ -341,7 +779,7 @@ export function ChatView({ availableDocuments }: ChatViewProps) {
                   : "あなただけのプライベートな会話です"}
               </p>
               <div className="flex flex-col gap-2">
-                <Button onClick={handleNewConversation} className="gradient-primary glow-primary">
+                <Button onClick={handleNewConversationClick} className="gradient-primary glow-primary">
                   新しい会話を開始
                 </Button>
                 <Dialog open={documentSelectOpen} onOpenChange={setDocumentSelectOpen}>
@@ -416,6 +854,12 @@ export function ChatView({ availableDocuments }: ChatViewProps) {
           </div>
         )}
       </div>
+
+      <SelectTeamDialog
+        open={selectTeamDialogOpen}
+        onOpenChange={setSelectTeamDialogOpen}
+        onSelect={handleTeamSelect}
+      />
     </div>
   )
 }

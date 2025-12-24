@@ -1,6 +1,7 @@
 "use client"
 
 import type { ReactNode } from "react"
+import Image from "next/image"
 import { FileText, MessageSquare, Search, Users, Settings, LogOut, Bell, Sparkles, Moon, Sun } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
@@ -52,8 +53,23 @@ export function AppLayout({ children, activeView, onViewChange, rightPanel }: Ap
       <header className="flex h-14 items-center justify-between border-b border-border bg-card/50 px-4 backdrop-blur-sm">
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2">
-            <div className="rounded-lg bg-gradient-to-br from-primary to-accent p-2">
-              <Sparkles className="h-5 w-5 text-white" />
+            <div className="relative h-9 w-9 flex-shrink-0">
+              {/* ダークモード用ロゴ */}
+              <Image
+                src="/logo.png"
+                alt="スグシル"
+                fill
+                className="object-contain dark:block hidden"
+                priority
+              />
+              {/* ライトモード用ロゴ */}
+              <Image
+                src="/logo-light.png"
+                alt="スグシル"
+                fill
+                className="object-contain dark:hidden block"
+                priority
+              />
             </div>
             <h1 className="text-xl font-bold tracking-tight text-foreground">スグシル</h1>
           </div>

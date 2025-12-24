@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { db } from "@/lib/firebase-admin"
 import jwt from "jsonwebtoken"
+import { canManageMembers } from "@/lib/cerbos-server"
 
 interface WorkOSTokenPayload {
   sub: string
@@ -43,6 +44,36 @@ export async function PUT(
     const teamDoc = await db.collection("teams").doc(teamId).get()
     if (!teamDoc.exists) {
       return NextResponse.json({ error: "Team not found" }, { status: 404 })
+    }
+
+    const teamData = teamDoc.data()
+
+    // 現在のユーザーがチームのメンバーかどうかを確認
+    const currentMemberDoc = await db
+      .collection("teams")
+      .doc(teamId)
+      .collection("members")
+      .doc(currentUserId)
+      .get()
+
+    if (!currentMemberDoc.exists) {
+      return NextResponse.json({ error: "You are not a member of this team" }, { status: 403 })
+    }
+
+    const currentMemberData = currentMemberDoc.data()
+    const userRole = currentMemberData?.role || "member"
+
+    // Cerbosでメンバー管理権限をチェック
+    const canManage = await canManageMembers(currentUserId, userRole, teamId, {
+      department: teamData?.department || "",
+      createdBy: teamData?.createdBy || "",
+    })
+
+    if (!canManage) {
+      return NextResponse.json(
+        { error: "You don't have permission to manage members of this team" },
+        { status: 403 },
+      )
     }
 
     // メンバー情報を更新
@@ -101,6 +132,36 @@ export async function DELETE(
     const teamDoc = await db.collection("teams").doc(teamId).get()
     if (!teamDoc.exists) {
       return NextResponse.json({ error: "Team not found" }, { status: 404 })
+    }
+
+    const teamData = teamDoc.data()
+
+    // 現在のユーザーがチームのメンバーかどうかを確認
+    const currentMemberDoc = await db
+      .collection("teams")
+      .doc(teamId)
+      .collection("members")
+      .doc(currentUserId)
+      .get()
+
+    if (!currentMemberDoc.exists) {
+      return NextResponse.json({ error: "You are not a member of this team" }, { status: 403 })
+    }
+
+    const currentMemberData = currentMemberDoc.data()
+    const userRole = currentMemberData?.role || "member"
+
+    // Cerbosでメンバー管理権限をチェック
+    const canManage = await canManageMembers(currentUserId, userRole, teamId, {
+      department: teamData?.department || "",
+      createdBy: teamData?.createdBy || "",
+    })
+
+    if (!canManage) {
+      return NextResponse.json(
+        { error: "You don't have permission to remove members from this team" },
+        { status: 403 },
+      )
     }
 
     // メンバーを削除

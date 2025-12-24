@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server"
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
-    const { conversationId, query, userId, documentIds } = body
+    const { conversationId, query, userId, documentIds, difyConversationId } = body
 
     const apiKey = process.env.DIFY_API_KEY
     let apiUrl = process.env.DIFY_API_URL || "https://api.dify.ai/v1"
@@ -34,8 +34,11 @@ export async function POST(request: NextRequest) {
       user: userId || "default-user",
     }
 
-    // conversation_idが存在し、かつ有効なUUID形式の場合のみ追加
-    if (conversationId && isValidUUID(conversationId)) {
+    // Difyのconversation_idを使用（存在する場合）
+    // 存在しない場合は、FirebaseのconversationIdがUUID形式の場合のみ使用
+    if (difyConversationId && isValidUUID(difyConversationId)) {
+      requestBody.conversation_id = difyConversationId
+    } else if (conversationId && isValidUUID(conversationId)) {
       requestBody.conversation_id = conversationId
     }
 

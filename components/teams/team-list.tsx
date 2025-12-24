@@ -5,6 +5,8 @@ import type { Team } from "@/lib/types"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Spinner } from "@/components/ui/spinner"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,13 +17,14 @@ import {
 
 interface TeamListProps {
   teams: Team[]
+  loading?: boolean
   onTeamClick: (team: Team) => void
   onTeamEdit: (id: string) => void
   onTeamDelete: (id: string) => void
   onCreateTeam: () => void
 }
 
-export function TeamList({ teams, onTeamClick, onTeamEdit, onTeamDelete, onCreateTeam }: TeamListProps) {
+export function TeamList({ teams, loading = false, onTeamClick, onTeamEdit, onTeamDelete, onCreateTeam }: TeamListProps) {
   return (
     <div className="p-6">
       <div className="mb-6 flex items-center justify-between">
@@ -35,6 +38,36 @@ export function TeamList({ teams, onTeamClick, onTeamEdit, onTeamDelete, onCreat
         </Button>
       </div>
 
+      {loading ? (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {[1, 2, 3].map((i) => (
+            <Card key={i} className="overflow-hidden">
+              <div className="flex items-start gap-4 p-6">
+                <Skeleton className="h-12 w-12 rounded-full" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-5 w-3/4" />
+                  <Skeleton className="h-4 w-full" />
+                  <Skeleton className="h-4 w-2/3" />
+                  <div className="mt-3 flex items-center gap-2">
+                    <Skeleton className="h-3 w-3 rounded" />
+                    <Skeleton className="h-3 w-20" />
+                  </div>
+                </div>
+              </div>
+            </Card>
+          ))}
+        </div>
+      ) : teams.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-12 text-center">
+          <Users className="mb-4 h-12 w-12 text-muted-foreground" />
+          <h3 className="mb-2 text-lg font-semibold text-foreground">チームがありません</h3>
+          <p className="mb-4 text-sm text-muted-foreground">新しいチームを作成して始めましょう</p>
+          <Button onClick={onCreateTeam}>
+            <Plus className="mr-2 h-4 w-4" />
+            チームを作成
+          </Button>
+        </div>
+      ) : (
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         {teams.map((team) => (
           <Card
@@ -96,6 +129,7 @@ export function TeamList({ teams, onTeamClick, onTeamEdit, onTeamDelete, onCreat
           </Card>
         ))}
       </div>
+      )}
     </div>
   )
 }

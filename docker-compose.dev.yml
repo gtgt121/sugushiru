@@ -15,4 +15,15 @@ services:
       - /app/node_modules
       - /app/.next
     command: npm run dev
+    depends_on:
+      - cerbos
+
+  cerbos:
+    image: ghcr.io/cerbos/cerbos:latest
+    ports:
+      - "3592:3592"
+    volumes:
+      - ./cerbos/policies:/policies
+    command: server --set=storage.driver=disk --set=storage.disk.directory=/policies
+    restart: unless-stopped
 
