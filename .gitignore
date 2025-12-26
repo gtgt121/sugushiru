@@ -1,0 +1,44 @@
+# Dependencies
+node_modules/
+__pycache__/
+*.pyc
+venv/
+env/
+
+# Environment
+.env
+.env.local
+
+# Build
+.next/
+dist/
+build/
+
+# Database
+*.db
+*.sqlite3
+
+# Uploads
+uploads/
+temp/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+
+# Credentials and secrets
+**/firebase-adminsdk-*.json
+**/knowledgehub-*.json
+sugushiru-48277-firebase-adminsdk-*.json
+knowledgehub-372e3-*.json
+*.json
+!package.json
+!package-lock.json
+!tsconfig.json
+!postcss.config.js
+!next.config.js
+

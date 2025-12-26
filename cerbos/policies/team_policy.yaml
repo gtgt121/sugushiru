@@ -1,0 +1,42 @@
+---
+apiVersion: api.cerbos.dev/v1
+resourcePolicy:
+  version: "default"
+  resource: "team"
+  rules:
+    - actions: ["view", "list_members"]
+      effect: EFFECT_ALLOW
+      roles:
+        - owner
+        - admin
+        - member
+        - viewer
+      condition:
+        match:
+          expr: request.resource.id in request.principal.attr.team_ids
+
+    - actions: ["invite_member", "manage_documents"]
+      effect: EFFECT_ALLOW
+      roles:
+        - owner
+        - admin
+      condition:
+        match:
+          expr: request.resource.id in request.principal.attr.team_ids
+
+    - actions: ["delete", "update_settings"]
+      effect: EFFECT_ALLOW
+      roles:
+        - owner
+      condition:
+        match:
+          expr: request.resource.id in request.principal.attr.team_ids
+
+    # Department-based access
+    - actions: ["view"]
+      effect: EFFECT_ALLOW
+      roles: ["*"]
+      condition:
+        match:
+          expr: request.resource.attr.department == request.principal.attr.department
+

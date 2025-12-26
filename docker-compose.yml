@@ -1,0 +1,94 @@
+services:
+  # MinIO (S3-compatible storage)
+  minio:
+    image: minio/minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+
+  # Cerbos (Authorization)
+  cerbos:
+    image: ghcr.io/cerbos/cerbos:latest
+    command: server --config=/config/config.yaml
+    ports:
+      - "3592:3592"
+      - "3593:3593"
+    volumes:
+      - ./cerbos/policies:/policies
+      - ./cerbos/config.yaml:/config/config.yaml
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:3592/_cerbos/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  # Backend API with Firebase
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      WORKOS_API_KEY: ${WORKOS_API_KEY}
+      WORKOS_CLIENT_ID: ${WORKOS_CLIENT_ID}
+      WORKOS_REDIRECT_URI: ${WORKOS_REDIRECT_URI:-http://localhost:3000/api/auth/callback}
+      CERBOS_URL: http://cerbos:3592
+      S3_ENDPOINT: http://minio:9000
+      S3_ACCESS_KEY: minioadmin
+      S3_SECRET_KEY: minioadmin
+      S3_BUCKET: sugushiru-documents
+      CORS_ORIGINS: http://localhost:3000,http://localhost:3001
+      DIFY_API_KEY: ${DIFY_API_KEY}
+      DIFY_API_URL: https://api.dify.ai/v1/chat-messages
+      GOOGLE_APPLICATION_CREDENTIALS: /app/sugushiru-48277-firebase-adminsdk-fbsvc-d0be314cc6.json
+      GCS_BUCKET: ${GCS_BUCKET:-knowledgehub-372e3.appspot.com}
+      GCS_CREDENTIALS_PATH: /app/knowledgehub-372e3-ea4cdd15370a.json
+    volumes:
+      - ./backend:/app
+      - ./sugushiru-48277-firebase-adminsdk-fbsvc-d0be314cc6.json:/app/sugushiru-48277-firebase-adminsdk-fbsvc-d0be314cc6.json:ro
+    depends_on:
+      minio:
+        condition: service_healthy
+      cerbos:
+        condition: service_started
+    restart: unless-stopped
+
+  # Frontend with Next.js
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+      NEXT_PUBLIC_FIREBASE_API_KEY: ${NEXT_PUBLIC_FIREBASE_API_KEY}
+      NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${NEXT_PUBLIC_FIREBASE_PROJECT_ID:-sugushiru-48277}
+      WORKOS_API_KEY: ${WORKOS_API_KEY}
+      WORKOS_CLIENT_ID: ${WORKOS_CLIENT_ID}
+      WORKOS_REDIRECT_URI: ${WORKOS_REDIRECT_URI:-http://localhost:3000/api/auth/callback}
+    depends_on:
+      - backend
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+      - /app/.next
+    restart: unless-stopped
+
+volumes:
+  minio_data:
+
+
