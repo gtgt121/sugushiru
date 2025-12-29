@@ -57,6 +57,7 @@ class MessageCreate(BaseModel):
 class ChatRequest(BaseModel):
     conversation_id: str
     message: str
+    document_ids: list[str] = None  # Optional list of document IDs to include
 
 
 class TeamMemberResponse(BaseModel):

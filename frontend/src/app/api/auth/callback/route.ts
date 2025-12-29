@@ -45,7 +45,6 @@ export async function GET(request: NextRequest) {
       sameSite: "lax",
       maxAge: 60 * 60 * 24 * 7,
       path: "/",
-      domain: process.env.NODE_ENV === "production" ? undefined : "localhost",
     });
 
     return response;
@@ -54,4 +53,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL("/?error=auth_failed", request.url));
   }
 }
+
+
 

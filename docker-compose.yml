@@ -42,23 +42,24 @@ services:
     ports:
       - "8000:8000"
     environment:
-      WORKOS_API_KEY: ${WORKOS_API_KEY}
-      WORKOS_CLIENT_ID: ${WORKOS_CLIENT_ID}
-      WORKOS_REDIRECT_URI: ${WORKOS_REDIRECT_URI:-http://localhost:3000/api/auth/callback}
+      WORKOS_API_KEY: sk_test_a2V5XzAxS0EwOE1UNkJEVEhFNVlaUU5SQU5HSFdaLGxGbUR5eEV3cUpJZ0NDNW8zaFpMTU9HZzY
+      WORKOS_CLIENT_ID: client_01KA08MTV963KMER9V1G9VDTAF
+      WORKOS_REDIRECT_URI: http://localhost:3000/api/auth/callback
       CERBOS_URL: http://cerbos:3592
       S3_ENDPOINT: http://minio:9000
       S3_ACCESS_KEY: minioadmin
       S3_SECRET_KEY: minioadmin
       S3_BUCKET: sugushiru-documents
       CORS_ORIGINS: http://localhost:3000,http://localhost:3001
-      DIFY_API_KEY: ${DIFY_API_KEY}
+      DIFY_API_KEY: app-GoSxJtSt9WHXAzd0SvGbGRMw
       DIFY_API_URL: https://api.dify.ai/v1/chat-messages
       GOOGLE_APPLICATION_CREDENTIALS: /app/sugushiru-48277-firebase-adminsdk-fbsvc-d0be314cc6.json
-      GCS_BUCKET: ${GCS_BUCKET:-knowledgehub-372e3.appspot.com}
+      GCS_BUCKET: knowledgehub-372e3.appspot.com
       GCS_CREDENTIALS_PATH: /app/knowledgehub-372e3-ea4cdd15370a.json
     volumes:
       - ./backend:/app
       - ./sugushiru-48277-firebase-adminsdk-fbsvc-d0be314cc6.json:/app/sugushiru-48277-firebase-adminsdk-fbsvc-d0be314cc6.json:ro
+      - ./knowledgehub-372e3-ea4cdd15370a.json:/app/knowledgehub-372e3-ea4cdd15370a.json:ro
     depends_on:
       minio:
         condition: service_healthy
@@ -75,11 +76,11 @@ services:
       - "3000:3000"
     environment:
       NEXT_PUBLIC_API_URL: http://localhost:8000
-      NEXT_PUBLIC_FIREBASE_API_KEY: ${NEXT_PUBLIC_FIREBASE_API_KEY}
-      NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${NEXT_PUBLIC_FIREBASE_PROJECT_ID:-sugushiru-48277}
-      WORKOS_API_KEY: ${WORKOS_API_KEY}
-      WORKOS_CLIENT_ID: ${WORKOS_CLIENT_ID}
-      WORKOS_REDIRECT_URI: ${WORKOS_REDIRECT_URI:-http://localhost:3000/api/auth/callback}
+      NEXT_PUBLIC_FIREBASE_API_KEY: AIzaSyDQy_placeholder
+      NEXT_PUBLIC_FIREBASE_PROJECT_ID: sugushiru-48277
+      WORKOS_API_KEY: sk_test_a2V5XzAxS0EwOE1UNkJEVEhFNVlaUU5SQU5HSFdaLGxGbUR5eEV3cUpJZ0NDNW8zaFpMTU9HZzY
+      WORKOS_CLIENT_ID: client_01KA08MTV963KMER9V1G9VDTAF
+      WORKOS_REDIRECT_URI: http://localhost:3000/api/auth/callback
     depends_on:
       - backend
     volumes:

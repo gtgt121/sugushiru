@@ -699,10 +699,14 @@ async def get_documents(
     docs_ref = db.collection('documents')
     
     if personal:
-        # 個人の資料を取得（現在のユーザーがアップロードしたもの）
+        # 個人の資料を取得（現在のユーザーがアップロードしたもの、かつteam_idがpersonal-{user_id}の形式）
+        personal_team_id = f"personal-{current_user.id}"
+        # uploaded_byでフィルタリングしてから、メモリ内でteam_idもフィルタリング（インデックスエラーを避けるため）
         query = docs_ref.where('uploaded_by', '==', current_user.id)
-        docs = list(query.stream())
-        print(f"[DEBUG] Fetching personal documents for user: {current_user.id}, found: {len(docs)}")
+        all_docs = list(query.stream())
+        # メモリ内でteam_idがpersonal-{user_id}のもののみをフィルタリング
+        docs = [doc for doc in all_docs if doc.to_dict().get('team_id') == personal_team_id]
+        print(f"[DEBUG] Fetching personal documents for user: {current_user.id}, team_id={personal_team_id}, found: {len(docs)} (filtered from {len(all_docs)} total)")
     elif team_id:
         # チームの資料を取得
         query = docs_ref.where('team_id', '==', team_id)
@@ -1085,13 +1089,88 @@ async def chat_dify_stream(
             user_msg_ref = messages_ref.document(user_message.id)
             user_msg_ref.set(user_message.to_dict())
             
+            # Get personal documents if this is a personal chat
+            files = []
+            if chat_type == "personal":
+                # Fetch all personal documents for the current user
+                personal_team_id = f"personal-{current_user.id}"
+                docs_ref = db.collection('documents')
+                query = docs_ref.where('uploaded_by', '==', current_user.id).where('team_id', '==', personal_team_id)
+                docs = list(query.stream())
+                
+                # Filter documents based on document_ids if provided
+                selected_docs = docs
+                if request.document_ids:
+                    selected_docs = [doc for doc in docs if doc.id in request.document_ids]
+                
+                # Convert documents to Dify file format
+                for doc in selected_docs:
+                    doc_data = doc.to_dict()
+                    # Determine file type
+                    file_type = "image" if doc_data.get('file_type', '').startswith('image/') else "document"
+                    
+                    file_obj = {
+                        "dify_model_identity": "__dify__file__",
+                        "id": None,
+                        "tenant_id": "05aa06c0-c31b-41ed-b831-0c418984f810",
+                        "type": file_type,
+                        "transfer_method": "remote_url",
+                        "remote_url": doc_data.get('url', ''),
+                        "related_id": doc.id,
+                        "filename": doc_data.get('name', ''),
+                        "extension": f".{doc_data.get('name', '').split('.')[-1]}" if '.' in doc_data.get('name', '') else "",
+                        "mime_type": doc_data.get('file_type', ''),
+                        "size": doc_data.get('file_size', 0),
+                        "url": doc_data.get('url', '')
+                    }
+                    files.append(file_obj)
+            elif chat_type == "team":
+                # Fetch all team documents for the selected team
+                team_id = conv_data.get('team_id')
+                if team_id:
+                    docs_ref = db.collection('documents')
+                    # チームの資料を取得（personal-で始まるものは除外）
+                    query = docs_ref.where('team_id', '==', team_id)
+                    docs = list(query.stream())
+                    
+                    # personal-で始まるteam_idの資料は除外（個人資料と混同しないように）
+                    docs = [doc for doc in docs if not doc.to_dict().get('team_id', '').startswith('personal-')]
+                    
+                    # Filter documents based on document_ids if provided
+                    selected_docs = docs
+                    if request.document_ids:
+                        selected_docs = [doc for doc in docs if doc.id in request.document_ids]
+                    
+                    # Convert documents to Dify file format
+                    for doc in selected_docs:
+                        doc_data = doc.to_dict()
+                        # Determine file type
+                        file_type = "image" if doc_data.get('file_type', '').startswith('image/') else "document"
+                        
+                        file_obj = {
+                            "dify_model_identity": "__dify__file__",
+                            "id": None,
+                            "tenant_id": "05aa06c0-c31b-41ed-b831-0c418984f810",
+                            "type": file_type,
+                            "transfer_method": "remote_url",
+                            "remote_url": doc_data.get('url', ''),
+                            "related_id": doc.id,
+                            "filename": doc_data.get('name', ''),
+                            "extension": f".{doc_data.get('name', '').split('.')[-1]}" if '.' in doc_data.get('name', '') else "",
+                            "mime_type": doc_data.get('file_type', ''),
+                            "size": doc_data.get('file_size', 0),
+                            "url": doc_data.get('url', '')
+                        }
+                        files.append(file_obj)
+            
             # Stream from Dify
             full_response = ""
             
             async for data in dify_service.stream_chat(
                 query=request.message,
                 user_id=current_user.id,
-                conversation_id=dify_conv_id
+                conversation_id=dify_conv_id,
+                files=files if files else None
             ):
                 try:
                     parsed = json.loads(data)

@@ -58,8 +58,8 @@ cp .env.local.example .env.local
 
 `.env.local`を編集:
 ```env
-WORKOS_API_KEY=YOUR_WORKOS_API_KEY_HERE
-WORKOS_CLIENT_ID=YOUR_WORKOS_CLIENT_ID_HERE
+WORKOS_API_KEY=sk_test_a2V5XzAxS0EwOE1UNkJEVEhFNVlaUU5SQU5HSFdaLGxGbUR5eEV3cUpJZ0NDNW8zaFpMTU9HZzY
+WORKOS_CLIENT_ID=client_01KA08MTV963KMER9V1G9VDTAF
 WORKOS_REDIRECT_URI=http://localhost:3000/api/auth/callback
 NEXT_PUBLIC_APP_URL=http://localhost:3000
 NEXT_PUBLIC_API_URL=http://localhost:8000
@@ -108,9 +108,9 @@ WorkOSダッシュボードで以下のRedirect URIを設定してください:
 
 ### 認証情報
 
-WorkOSダッシュボードから取得した認証情報を設定してください:
-- API Key: `YOUR_WORKOS_API_KEY_HERE`
-- Client ID: `YOUR_WORKOS_CLIENT_ID_HERE`
+提供されたWorkOS認証情報:
+- API Key: `sk_test_a2V5XzAxS0EwOE1UNkJEVEhFNVlaUU5SQU5HSFdaLGxGbUR5eEV3cUpJZ0NDNW8zaFpMTU9HZzY`
+- Client ID: `client_01KA08MTV963KMER9V1G9VDTAF`
 
 ## 📱 使用方法
 

@@ -143,9 +143,14 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
         set((state) => ({
           documents: state.documents.filter((doc) => doc.id !== documentId),
         }));
+      } else {
+        const errorText = await res.text();
+        console.error(`Failed to delete document: ${res.status} ${errorText}`);
+        throw new Error(`削除に失敗しました: ${errorText}`);
       }
     } catch (error) {
       console.error("Failed to delete document:", error);
+      throw error;
     }
   },
 }));

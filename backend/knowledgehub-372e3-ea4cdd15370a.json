@@ -1,0 +1,13 @@
+{
+  "type": "service_account",
+  "project_id": "knowledgehub-372e3",
+  "private_key_id": "ea4cdd15370ae12bfaf27dcf0f79a841ae71bbc3",
+  "private_key": "-----BEGIN PRIVATE KEY-----\nMIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQDjiXCQ8FGbtLUF\ny2styRhfGP01g5/fIxNjo08T7lkgzf1SqdCrEyV1jzA+yLh3ixl6Odb1VhRMcNfj\nBJ2rkXvCr9+VaudGf11xmcXUZOWXn9z8bnMZ6VwXiK30xfEoO5MzjMx1grEg3PQ1\n1UUJTLgPQ0iq9Zln+mQr2Clw043fgK4MNeb4zef391mkQzNdT4mwTcbhZBfhdjqw\nc+QUkin4ZE7a3PDyHEkuRi4I4IfaiqZNtsJDiqeE7z41HaGV6qnENMun9iANacFo\nGOQwNUFBEYVCXV22ByJOZWL5UnswrR36yu3k97CJB9SGxbaQtQr1WWo5spV7VuDC\nu2ba+k+HAgMBAAECggEADFlhjrqkSzwBb4xgFEhfD/MJjXwUn+X48uyI0BWcqIwI\ns168Q9SsF0qYSggKm8S+ZlfssG/Y3GJrE4sLSnKaa3FJ94OP6s98N4kRGugHXlvS\ntBadUGsBNwiRgs2AoatEeXgRgeoACaV3hNM+36ejMINGPRUYTtoUBR2PXjkoVyVv\nQFrgZ7Jxi0Tq+r/SKIEm6cKyr2CTlQul9kOIBLF0zFBl+aAranpagLG3UHh5dvO5\nHfuUpMa+YA9VlhJ1gFjw9yTomgTCKGQXkJvHIJo8t2uATwpvTQaCLexKSUzBXbET\n22OVxUJXTm091nDy3Xm263dGcpa+eqYykpP0jJscgQKBgQDzGAnpO9Fg+IxnrdMT\n1sCv1Rs1z+qCzdwZQgp7+Ad6IVKx50PjH/Gij1T6IfaxKI22vfYFbYdFfG9EDAvE\nssw4+KFwXf9Tds+BaKBLnGwYi5Hs7TXcOu21ywgxX9kiUY9OVIBWxUakTK3jMqsr\nlES3XtzHZ2zGyHtrhCgT+hb7BwKBgQDvnfX4pPriJnzBQtKaXBfkowlO/8A0d0Zl\nnDkQWJrYa6ZRHLLEUaWh1MxPEpvh5G9ES2+80Uc/45lJZRH62y83bxerBo6mKJEk\nM7aKV605mqTjqAVJc/HNcZ4kLWO1GBZDzxFwjOb6v6mIYuF0IgvH54sANWpxoZIy\nAIS/TupngQKBgQDnPTWoVEt+h8/fi/0egQj3+aqRjL8SQEqfCDA67pwGNA6axlfQ\nhIFxVhDKg2ZL7Tyo2ZheX2ru0UhyHVdQe5hClVfUMMYBGiKXgfQBGMHGs3VTP+4d\nGT0n0gNwHDHLMHQ2WbFfWPcysPI0De2/XaHkIGu5jwttKCYnByasohgcHwKBgQCU\nBns7fX/XUXtkUImV/ipsfiN0AB6WytBcWSQPaw1NgUMffKEbEm1GChWlC5Ps+pea\nExgWBxsC5vF9G8j9tYX3stNmPgjFsO3o9WFhGUTT/yq50MRjWhMYnYXaR4f/CcBH\nZ5YYd5MBeIGc1aj9e0LX3bxLBrSZOfz8ksFvBatdAQKBgCTBWmSKi0fi8aUtFO8V\npeO8QvlbDJlzfmNexP6qhFUKmBsPLxuNT0JIJgit63GnYsLz2xr+J//l95WKrHa2\nOoyAVfjde1bclTYjePGWTOrnSLas+pshOtGNp2VH27p/ndoVJln2V5mamcE6nTGM\ncCAtbFPG0WYsyx6PkA0LQB/7\n-----END PRIVATE KEY-----\n",
+  "client_email": "cloud-storage@knowledgehub-372e3.iam.gserviceaccount.com",
+  "client_id": "108065129156491232765",
+  "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+  "token_uri": "https://oauth2.googleapis.com/token",
+  "auth_provider_x509_cert_url": "https://www.googleapis.com/oauth2/v1/certs",
+  "client_x509_cert_url": "https://www.googleapis.com/robot/v1/metadata/x509/cloud-storage%40knowledgehub-372e3.iam.gserviceaccount.com",
+  "universe_domain": "googleapis.com"
+}

@@ -15,6 +15,7 @@ interface TeamMember {
   lastName?: string;
   role: string;
   joinedAt: string;
+  isPending?: boolean;
 }
 
 interface TeamState {

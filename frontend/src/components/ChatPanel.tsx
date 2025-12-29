@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useChatStore, ChatType } from "@/store/chatStore";
 import { useTeamStore } from "@/store/teamStore";
+import { useDocumentStore } from "@/store/documentStore";
 import { Button } from "./ui/Button";
 import { Input } from "./ui/Input";
 import {
@@ -17,6 +18,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Check,
+  FileText,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -40,8 +44,11 @@ export function ChatPanel() {
     refreshMessages,
   } = useChatStore();
   const { selectedTeam, teams, setSelectedTeam } = useTeamStore();
+  const { documents, fetchDocuments } = useDocumentStore();
 
   const [message, setMessage] = useState("");
+  const [selectedDocumentIds, setSelectedDocumentIds] = useState<Set<string>>(new Set());
+  const [showDocumentsList, setShowDocumentsList] = useState(false);
   const [conversationListOpen, setConversationListOpen] = useState(true);
   const [showTeamSelectDialog, setShowTeamSelectDialog] = useState(false);
   const [typingUsers, setTypingUsers] = useState<Array<{ user_id: string; user_name: string }>>([]);
@@ -59,6 +66,29 @@ export function ChatPanel() {
     scrollToBottom();
   }, [selectedConversation?.messages, currentStreamingMessage]);
 
+  // 個人チャットの場合、個人の資料を取得
+  // チームチャットの場合、選択されたチームの資料を取得
+  useEffect(() => {
+    if (selectedConversation?.chatType === "personal") {
+      fetchDocuments(undefined, true);
+    } else if (selectedConversation?.chatType === "team" && selectedConversation?.teamId) {
+      fetchDocuments(selectedConversation.teamId, false);
+    }
+  }, [selectedConversation?.chatType, selectedConversation?.id, selectedConversation?.teamId, fetchDocuments]);
+
+  // 資料が取得されたら、全て選択状態にする
+  useEffect(() => {
+    if (documents.length > 0 && selectedConversation) {
+      // 個人チャットまたはチームチャットの場合、全ての資料を選択状態にする
+      if (selectedConversation.chatType === "personal" || selectedConversation.chatType === "team") {
+        setSelectedDocumentIds(new Set(documents.map(doc => doc.id)));
+      }
+    } else if (selectedConversation && documents.length === 0) {
+      // 資料がない場合は選択をクリア
+      setSelectedDocumentIds(new Set());
+    }
+  }, [documents, selectedConversation]);
+
   // コンポーネントがアンマウントされる時、一時的な会話をクリーンアップ
   useEffect(() => {
     return () => {
@@ -73,11 +103,20 @@ export function ChatPanel() {
         console.error("Failed to fetch personal conversations:", error);
       });
     } else if (selectedTeam) {
+      // チームが変更された場合、選択中の会話をクリア（別のチームの会話を表示しないように）
+      if (selectedConversation && selectedConversation.chatType === "team" && selectedConversation.teamId !== selectedTeam.id) {
+        setSelectedConversation(null);
+      }
       fetchConversations(selectedTeam.id, currentChatType).catch((error) => {
         console.error("Failed to fetch team conversations:", error);
       });
+    } else {
+      // チームが選択されていない場合、チーム会話を開いていればクリア
+      if (selectedConversation && selectedConversation.chatType === "team") {
+        setSelectedConversation(null);
+      }
     }
-  }, [currentChatType, selectedTeam, fetchConversations]);
+  }, [currentChatType, selectedTeam, fetchConversations, selectedConversation, setSelectedConversation]);
 
   const handleSend = async () => {
     if (!message.trim() || !selectedConversation || streaming) return;
@@ -86,10 +125,16 @@ export function ChatPanel() {
     setMessage("");
 
     try {
+      // 個人チャットまたはチームチャットの場合、選択された資料のIDを送信
+      const docIds = (selectedConversation.chatType === "personal" || selectedConversation.chatType === "team")
+        ? Array.from(selectedDocumentIds)
+        : undefined;
+      
       await sendMessage(
         selectedConversation.id,
         messageToSend,
-        () => {} // onChunk callback
+        () => {}, // onChunk callback
+        docIds
       );
     } catch (error) {
       // エラー時はメッセージを復元
@@ -101,12 +146,27 @@ export function ChatPanel() {
   const handleNewChat = async () => {
     console.log("handleNewChat called, selectedTeam:", selectedTeam, "chatType:", currentChatType);
     
-    // チーム共有チャットの場合はチーム選択ダイアログを表示
+    // チーム共有チャットの場合
     if (currentChatType === "team") {
       if (teams.length === 0) {
         alert("チームがありません。まずチームを作成してください。");
         return;
       }
+      
+      // 既にチームが選択されている場合は、そのチームで直接会話を作成
+      if (selectedTeam) {
+        console.log("Creating new team conversation for selected team:", selectedTeam.id);
+        try {
+          await createConversation(selectedTeam.id, "新しい会話", currentChatType);
+          console.log("Conversation created successfully");
+        } catch (error) {
+          console.error("Failed to create conversation:", error);
+          alert(`会話の作成に失敗しました: ${error instanceof Error ? error.message : String(error)}`);
+        }
+        return;
+      }
+      
+      // チームが選択されていない場合はチーム選択ダイアログを表示
       setShowTeamSelectDialog(true);
       return;
     }
@@ -162,10 +222,10 @@ export function ChatPanel() {
   const filteredConversations = conversations.filter(c => c.chatType === currentChatType);
 
   return (
-    <div className="flex-1 flex flex-col bg-[hsl(var(--chat-bg))] relative">
+    <div className="flex-1 flex flex-col bg-[hsl(var(--chat-bg))] relative z-10">
       {/* Conversation List Header */}
       <div className="border-b border-border bg-background/50 backdrop-blur-sm">
-        <div className="p-3 flex items-center gap-3">
+        <div className="p-2 flex items-center gap-2">
           {/* Chat Type Toggle */}
           <div className="flex gap-2 p-1 bg-background/50 rounded-lg">
             <button
@@ -219,33 +279,33 @@ export function ChatPanel() {
                   <div
                     key={conv.id}
                     className={cn(
-                      "group relative flex flex-col gap-1 px-3 py-2 rounded-lg text-sm transition-all border flex-shrink-0 min-w-[140px] max-w-[220px]",
+                      "group relative flex flex-col gap-0.5 px-2.5 py-1.5 rounded-lg text-sm transition-all border flex-shrink-0 min-w-[120px] max-w-[200px]",
                       selectedConversation?.id === conv.id
                         ? "bg-gradient-to-r from-blue-500/20 to-purple-600/20 border-blue-500/50"
                         : "bg-background/50 hover:bg-accent border-transparent"
                     )}
                   >
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5">
                       <button
                         onClick={() => setSelectedConversation(conv)}
                         className="flex-1 text-left min-w-0"
                       >
-                        <div className="truncate font-medium">{conv.title}</div>
+                        <div className="truncate font-medium text-xs leading-tight">{conv.title}</div>
                         {team && (
-                          <div className="truncate text-xs text-muted-foreground mt-0.5">
+                          <div className="truncate text-[10px] text-muted-foreground mt-0.5 leading-tight">
                             {team.name}
                           </div>
                         )}
                       </button>
                       <button
                         onClick={(e) => handleDeleteConversation(conv.id, e)}
-                        className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-destructive/20 transition-opacity flex-shrink-0"
+                        className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-destructive/20 transition-opacity flex-shrink-0"
                         title="削除"
                       >
-                        <X className="w-3.5 h-3.5 text-muted-foreground hover:text-destructive" />
+                        <X className="w-3 h-3 text-muted-foreground hover:text-destructive" />
                       </button>
                     </div>
-                    <p className="text-xs text-muted-foreground truncate">
+                    <p className="text-[10px] text-muted-foreground truncate leading-tight">
                       {formatDateTime(conv.updatedAt || conv.createdAt)}
                     </p>
                   </div>
@@ -274,38 +334,67 @@ export function ChatPanel() {
         {selectedConversation ? (
           <>
             {/* Header */}
-            <div className="border-b border-border p-4 bg-background/50 backdrop-blur-sm">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500/20 to-purple-600/20 flex items-center justify-center">
-                  {selectedConversation.chatType === "personal" ? (
-                    <User className="w-5 h-5 text-primary" />
-                  ) : (
-                    <Users className="w-5 h-5 text-primary" />
-                  )}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <h2 className="font-semibold truncate">{selectedConversation.title}</h2>
-                    {selectedConversation.chatType === "team" && (() => {
-                      const team = teams.find(t => t.id === selectedConversation.teamId);
-                      return team ? (
-                        <span className="text-xs px-2 py-0.5 rounded bg-primary/10 text-primary flex-shrink-0">
-                          {team.name}
-                        </span>
-                      ) : null;
-                    })()}
+            <div className="border-b border-border bg-background/50 backdrop-blur-sm" style={{ paddingLeft: 'calc(1rem + 40px)' }}>
+              <div className="p-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500/20 to-purple-600/20 flex items-center justify-center flex-shrink-0">
+                    {selectedConversation.chatType === "personal" ? (
+                      <User className="w-4 h-4 text-primary" />
+                    ) : (
+                      <Users className="w-4 h-4 text-primary" />
+                    )}
                   </div>
-                  <p className="text-xs text-muted-foreground">
-                    {selectedConversation.chatType === "personal"
-                      ? "個人チャット"
-                      : "チーム共有チャット"}
-                  </p>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h2 className="font-semibold text-sm truncate">{selectedConversation.title}</h2>
+                      {selectedConversation.chatType === "team" && (() => {
+                        const team = teams.find(t => t.id === selectedConversation.teamId);
+                        return team ? (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/10 text-primary flex-shrink-0">
+                            {team.name}
+                          </span>
+                        ) : null;
+                      })()}
+                    </div>
+                    {/* Documents List for Personal/Team Chat - Compact */}
+                    {((selectedConversation.chatType === "personal" || selectedConversation.chatType === "team") && documents.length > 0) && (
+                      <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                        {documents.map((doc) => {
+                          const isSelected = selectedDocumentIds.has(doc.id);
+                          return (
+                            <label
+                              key={doc.id}
+                              className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] hover:bg-accent/50 cursor-pointer transition-colors border border-border/50"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={isSelected}
+                                onChange={(e) => {
+                                  const newSet = new Set(selectedDocumentIds);
+                                  if (e.target.checked) {
+                                    newSet.add(doc.id);
+                                  } else {
+                                    newSet.delete(doc.id);
+                                  }
+                                  setSelectedDocumentIds(newSet);
+                                }}
+                                className="w-3 h-3 rounded border-border text-primary focus:ring-primary"
+                              />
+                              <span className="text-[10px] text-foreground truncate max-w-[80px]">
+                                {doc.name.length > 12 ? `${doc.name.substring(0, 12)}...` : doc.name}
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
 
             {/* Messages */}
-            <div className="flex-1 overflow-y-auto p-6 space-y-6">
+            <div className="flex-1 overflow-y-auto p-6 space-y-6" style={{ paddingLeft: 'calc(1.5rem + 40px)' }}>
             {selectedConversation.messages.length === 0 &&
             !currentStreamingMessage && !streaming && typingUsers.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-full text-center max-w-2xl mx-auto">
@@ -383,9 +472,9 @@ export function ChatPanel() {
           </div>
 
           {/* Input Area */}
-          <div className="border-t border-border p-6 bg-background/50 backdrop-blur-sm">
+          <div className="border-t border-border p-3 bg-background/50 backdrop-blur-sm" style={{ paddingLeft: 'calc(0.75rem + 40px)' }}>
             <div className="max-w-4xl mx-auto">
-              <div className="flex gap-3">
+              <div className="flex gap-2">
                 <Input
                   placeholder="メッセージを入力..."
                   value={message}
@@ -398,24 +487,21 @@ export function ChatPanel() {
                     }
                   }}
                   disabled={streaming}
-                  className="flex-1 h-12 bg-background shadow-sm"
+                  className="flex-1 h-10 bg-background shadow-sm"
                 />
                 <Button
                   onClick={handleSend}
                   disabled={!message.trim() || streaming}
                   size="icon"
-                  className="h-12 w-12 shadow-lg"
+                  className="h-10 w-10 shadow-lg"
                 >
                   {streaming ? (
-                    <Loader2 className="w-5 h-5 animate-spin" />
+                    <Loader2 className="w-4 h-4 animate-spin" />
                   ) : (
-                    <Send className="w-5 h-5" />
+                    <Send className="w-4 h-4" />
                   )}
                 </Button>
               </div>
-              <p className="text-xs text-muted-foreground mt-2 text-center">
-                Shift + Enter で改行 • Powered by Dify AI
-              </p>
             </div>
           </div>
           </>

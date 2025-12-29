@@ -35,18 +35,20 @@ interface ChatState {
   setConversations: (conversations: Conversation[]) => void;
   setSelectedConversation: (conversation: Conversation | null) => void;
   setCurrentChatType: (chatType: ChatType) => void;
-  fetchConversations: (teamId: string, chatType?: ChatType) => Promise<void>;
-  createConversation: (teamId: string, title: string, chatType: ChatType) => Promise<void>;
+  fetchConversations: (teamId: string | null, chatType?: ChatType) => Promise<void>;
+  createConversation: (teamId: string | null, title: string, chatType: ChatType) => Promise<void>;
   sendMessage: (
     conversationId: string,
     message: string,
-    onChunk: (chunk: string) => void
+    onChunk: (chunk: string) => void,
+    documentIds?: string[]
   ) => Promise<void>;
   appendStreamingChunk: (chunk: string) => void;
   finalizeStreamingMessage: () => void;
   cleanupTemporaryConversations: () => void;
   invalidateCache: (chatType: ChatType, teamId?: string) => void;
   refreshMessages: (conversationId: string) => Promise<void>;
+  deleteConversation: (conversationId: string) => Promise<void>;
 }
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -221,7 +223,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
   sendMessage: async (
     conversationId: string,
     message: string,
-    onChunk: (chunk: string) => void
+    onChunk: (chunk: string) => void,
+    documentIds?: string[]
   ) => {
     const state = get();
     const currentConv = state.selectedConversation;
@@ -333,6 +336,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         body: JSON.stringify({
           conversation_id: actualConversationId,
           message: message,
+          document_ids: documentIds || undefined,
         }),
       });
 

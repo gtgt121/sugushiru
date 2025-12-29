@@ -342,7 +342,15 @@ export function DocumentPanel() {
                       variant="destructive"
                       size="sm"
                       className="h-8 px-2"
-                      onClick={() => deleteDocument(doc.id)}
+                      onClick={async () => {
+                        if (confirm(`「${doc.name}」を削除しますか？`)) {
+                          try {
+                            await deleteDocument(doc.id);
+                          } catch (error) {
+                            alert(error instanceof Error ? error.message : "削除に失敗しました");
+                          }
+                        }
+                      }}
                     >
                       <Trash2 className="w-3 h-3" />
                     </Button>

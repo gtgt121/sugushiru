@@ -30,15 +30,4 @@ temp/
 # OS
 .DS_Store
 
-# Credentials and secrets
-**/firebase-adminsdk-*.json
-**/knowledgehub-*.json
-sugushiru-48277-firebase-adminsdk-*.json
-knowledgehub-372e3-*.json
-*.json
-!package.json
-!package-lock.json
-!tsconfig.json
-!postcss.config.js
-!next.config.js
-
+.vercel

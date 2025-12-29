@@ -1,0 +1,32 @@
+# Backend files
+backend/
+api-backup/
+
+# Python virtual environment
+venv/
+__pycache__/
+*.pyc
+
+# Docker files
+Dockerfile
+docker-compose.yml
+docker-start.sh
+
+# Environment files
+.env
+.env.local
+*.json
+!frontend/package.json
+!frontend/package-lock.json
+
+# Documentation
+*.md
+!README.md
+
+# Other
+cerbos/
+node_modules/
+out/
+
+
+

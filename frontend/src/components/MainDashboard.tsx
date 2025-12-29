@@ -228,9 +228,10 @@ export function MainDashboard() {
         <button
           onClick={() => setTeamPanelOpen(!teamPanelOpen)}
           className={cn(
-            "absolute top-1/2 -translate-y-1/2 z-30 p-1.5 rounded-r-lg bg-background/90 backdrop-blur-sm border border-l-0 border-border hover:bg-accent transition-colors shadow-sm",
-            teamPanelOpen ? "left-80" : "left-0"
+            "absolute top-1/2 -translate-y-1/2 z-50 p-1.5 rounded-r-lg bg-background/95 backdrop-blur-sm border border-l-0 border-border hover:bg-accent transition-colors shadow-lg",
+            teamPanelOpen ? "left-[320px]" : "left-0"
           )}
+          style={teamPanelOpen ? { left: '320px' } : { left: '0px' }}
           aria-label={teamPanelOpen ? "チームパネルを閉じる" : "チームパネルを開く"}
         >
           {teamPanelOpen ? (
@@ -241,7 +242,10 @@ export function MainDashboard() {
         </button>
 
         {/* 中央カラム: AIチャット */}
-        <div className="flex-1 flex overflow-hidden">
+        <div className={cn(
+          "flex-1 flex overflow-hidden transition-all duration-300",
+          teamPanelOpen ? "ml-0" : "ml-0"
+        )}>
           <ChatPanel />
         </div>
 

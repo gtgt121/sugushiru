@@ -46,3 +46,4 @@ htmlcov/
 uploads/
 temp/
 
+.vercel

@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useTeamStore } from "@/store/teamStore";
 import { useChatStore } from "@/store/chatStore";
+import { useDocumentStore } from "@/store/documentStore";
 import { Button } from "./ui/Button";
 import { Input } from "./ui/Input";
 import { Users, Plus, Check, Loader2, UserPlus, X, Mail, Trash2 } from "lucide-react";
@@ -23,6 +24,7 @@ export function TeamPanel() {
     removeMember,
   } = useTeamStore();
   const { currentChatType } = useChatStore();
+  const { viewType: documentViewType } = useDocumentStore();
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [newTeamName, setNewTeamName] = useState("");
   const [newTeamDescription, setNewTeamDescription] = useState("");
@@ -95,8 +97,8 @@ export function TeamPanel() {
   };
 
   const handleTeamClick = (team: typeof teams[0]) => {
-    // チーム共有チャットの場合は、メンバー管理ダイアログを開かずにチームを選択するだけ
-    if (currentChatType === "team") {
+    // チーム共有チャットまたは資料一覧のチームビューの場合は、メンバー管理ダイアログを開かずにチームを選択するだけ
+    if (currentChatType === "team" || documentViewType === "team") {
       // 既に選択されているチームをクリックした場合は選択を解除
       if (selectedTeam?.id === team.id) {
         setSelectedTeam(null);
@@ -194,7 +196,7 @@ export function TeamPanel() {
                 <button
                   onClick={() => handleTeamClick(team)}
                   onDoubleClick={() => {
-                    // ダブルクリックでメンバー管理ダイアログを開く（チーム共有チャットの時でも）
+                    // ダブルクリックでメンバー管理ダイアログを開く（チーム共有チャットや資料一覧のチームビューの時でも）
                     setDialogTeam(team);
                   }}
                   className="w-full text-left"
@@ -219,7 +221,7 @@ export function TeamPanel() {
                       )}
                       <div className="text-xs text-muted-foreground">
                         {team.memberCount} メンバー
-                        {currentChatType === "team" && (
+                        {(currentChatType === "team" || documentViewType === "team") && (
                           <span className="ml-2 text-xs text-muted-foreground/70">
                             （ダブルクリックでメンバー管理）
                           </span>

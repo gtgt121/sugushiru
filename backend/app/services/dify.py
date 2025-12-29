@@ -18,6 +18,7 @@ class DifyService:
         query: str,
         user_id: str,
         conversation_id: str = None,
+        files: list = None,
     ) -> AsyncGenerator[dict, None]:
         """
         Stream chat response from Dify API
@@ -26,6 +27,7 @@ class DifyService:
             query: User's question
             user_id: User identifier
             conversation_id: Optional Dify conversation ID for continuity
+            files: Optional list of file objects to include in the request
         """
         url = f"{self.api_url}/chat-messages"
         
@@ -34,8 +36,14 @@ class DifyService:
             "Content-Type": "application/json",
         }
         
+        # inputsにfileを含める形式
+        inputs = {}
+        if files:
+            inputs["file"] = files
+            inputs["sys.files"] = []
+        
         payload = {
-            "inputs": {},
+            "inputs": inputs,
             "query": query,
             "response_mode": "streaming",
             "user": user_id,
